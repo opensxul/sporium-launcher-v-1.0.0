@@ -146,7 +146,7 @@ export type AppInfo = { name: string, version: string, platform: string, databas
 
 export type Bootstrap = { info: AppInfo, settings: SettingsSnapshot, profiles: ProfileSnapshot, };
 
-export type ErrorCode = "PROFILE_MISMATCH" | "ENTITLEMENT" | "SIGN_IN" | "RATE_LIMITED" | "CONTENT_INCOMPATIBLE" | "CONTENT_UNSUPPORTED" | "CONTENT_CONFLICT" | "DEPENDENCY_CONFLICT" | "STORAGE_UNAVAILABLE" | "DATA_CORRUPT" | "SCHEMA_TOO_NEW" | "INVALID_SETTINGS" | "SETTINGS_CONFLICT" | "WORKER_UNAVAILABLE" | "INVALID_INPUT" | "NOT_FOUND" | "RECORD_CONFLICT" | "UNSAFE_PATH" | "LIBRARY_BUSY" | "SOURCE_CHANGED" | "OPEN_FOLDER_FAILED" | "NETWORK" | "INTEGRITY" | "UNSAFE_ARCHIVE" | "CANCELLED" | "UNSUPPORTED_VERSION" | "JAVA_UNAVAILABLE" | "INSTANCE_BUSY" | "LAUNCH_FAILED";
+export type ErrorCode = "RATE_LIMITED" | "CONTENT_INCOMPATIBLE" | "CONTENT_UNSUPPORTED" | "CONTENT_CONFLICT" | "DEPENDENCY_CONFLICT" | "STORAGE_UNAVAILABLE" | "DATA_CORRUPT" | "SCHEMA_TOO_NEW" | "INVALID_SETTINGS" | "SETTINGS_CONFLICT" | "WORKER_UNAVAILABLE" | "INVALID_INPUT" | "NOT_FOUND" | "RECORD_CONFLICT" | "UNSAFE_PATH" | "LIBRARY_BUSY" | "SOURCE_CHANGED" | "OPEN_FOLDER_FAILED" | "NETWORK" | "INTEGRITY" | "UNSAFE_ARCHIVE" | "CANCELLED" | "UNSUPPORTED_VERSION" | "JAVA_UNAVAILABLE" | "INSTANCE_BUSY" | "LAUNCH_FAILED";
 
 export type CommandError = { code: ErrorCode, retryable: boolean, };
 
@@ -228,7 +228,7 @@ export type ShortcutPlan = { instanceId: string, arguments: Array<string>, avail
 
 export type SetFavorite = { id: string, expectedRevision: number, favorite: boolean, };
 
-export type LocalProfile = { id: string, nickname: string, offlineUuid: string, microsoft: boolean, };
+export type LocalProfile = { id: string, nickname: string, offlineUuid: string, };
 
 export type ProfileSnapshot = { profiles: Array<LocalProfile>, activeProfileId: string, revision: number, };
 

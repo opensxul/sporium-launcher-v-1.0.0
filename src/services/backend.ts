@@ -101,9 +101,6 @@ const errorCodes: readonly ErrorCode[] = [
   'LIBRARY_BUSY',
   'SOURCE_CHANGED',
   'OPEN_FOLDER_FAILED',
-  'SIGN_IN',
-  'ENTITLEMENT',
-  'PROFILE_MISMATCH',
   'NETWORK',
   'INTEGRITY',
   'UNSAFE_ARCHIVE',
@@ -433,7 +430,6 @@ export function browserPreview(): Bootstrap {
         {
           id: '00000000-0000-4000-8000-000000000001',
           nickname: 'SporiumLocal',
-          microsoft: false,
           offlineUuid: '00000000-0000-3000-8000-000000000001',
         },
       ],
@@ -444,7 +440,7 @@ export function browserPreview(): Bootstrap {
       name: 'Sporium',
       version: '2.0.0',
       platform: 'browser',
-      databaseSchema: 4,
+      databaseSchema: 5,
       dataDirectory: '',
     },
     settings: {

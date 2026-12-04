@@ -34,6 +34,7 @@ impl Database {
         let mut connection = Connection::open(&self.path)?;
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "foreign_keys", true)?;
+        connection.pragma_update(None, "secure_delete", true)?;
         let version: u32 = connection.pragma_query_value(None, "user_version", |r| r.get(0))?;
         if version < migrations::SCHEMA_VERSION {
             let lock_path = self.path.with_extension("migration.lock");
@@ -131,9 +132,9 @@ mod upgrade_tests {
         db.execute("INSERT INTO local_profiles(id,nickname) VALUES('test','Alex')", []).unwrap();
         drop(db);
         let database = Database::new(path);
-        assert_eq!(database.connect().unwrap().pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0)).unwrap(), 4);
+        assert_eq!(database.connect().unwrap().pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0)).unwrap(), migrations::SCHEMA_VERSION);
         let backup = std::fs::read_dir(dir.path()).unwrap().filter_map(Result::ok)
-            .find(|f| f.file_name().to_string_lossy().starts_with("sporium-before-v4-")).unwrap();
+            .find(|f| f.file_name().to_string_lossy().starts_with("sporium-before-v5-")).unwrap();
         let backup = Connection::open(backup.path()).unwrap();
         assert_eq!(backup.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0)).unwrap(), 3);
         assert_eq!(backup.query_row("SELECT nickname FROM local_profiles WHERE id='test'", [], |r| r.get::<_, String>(0)).unwrap(), "Alex");

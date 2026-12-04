@@ -2,13 +2,14 @@ use rusqlite::{Connection, TransactionBehavior};
 
 use crate::error::CoreError;
 
-pub const SCHEMA_VERSION: u32 = 4;
+pub const SCHEMA_VERSION: u32 = 5;
 
 const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/001_settings.sql"),
     include_str!("../../migrations/002_instances.sql"),
     include_str!("../../migrations/003_local_profiles.sql"),
     include_str!("../../migrations/004_microsoft.sql"),
+    include_str!("../../migrations/005_local_only.sql"),
 ];
 
 pub fn migrate(connection: &mut Connection) -> Result<(), CoreError> {
@@ -33,6 +34,21 @@ fn apply(connection: &mut Connection, migrations: &[&str]) -> Result<(), CoreErr
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn removing_oauth_preserves_local_profiles_and_active_selection() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.pragma_update(None, "foreign_keys", true).unwrap();
+        apply(&mut db, &MIGRATIONS[..4]).unwrap();
+        db.execute("INSERT INTO local_profiles(id,nickname) VALUES('player','Alex')", []).unwrap();
+        db.execute("INSERT INTO profile_state(id,revision,active_id) VALUES(1,2,'player')", []).unwrap();
+        db.execute("INSERT INTO microsoft_accounts(profile_id,minecraft_uuid,refresh_secret) VALUES('player','uuid',X'0102')", []).unwrap();
+        migrate(&mut db).unwrap();
+        assert_eq!(db.query_row("SELECT nickname FROM local_profiles WHERE id='player'", [], |r| r.get::<_, String>(0)).unwrap(), "Alex");
+        assert_eq!(db.query_row("SELECT active_id FROM profile_state WHERE id=1", [], |r| r.get::<_, String>(0)).unwrap(), "player");
+        assert_eq!(db.query_row("SELECT COUNT(*) FROM sqlite_master WHERE name='microsoft_accounts'", [], |r| r.get::<_, u32>(0)).unwrap(), 0);
+        migrate(&mut db).unwrap();
+    }
 
     #[test]
     fn migration_is_repeatable_and_rejects_downgrades() {

@@ -41,7 +41,6 @@ pub struct LaunchInputs<'a> {
     pub logging: Option<PathBuf>,
     pub nickname: &'a str,
     pub default_memory_mb: u32,
-    pub(crate) identity: Option<&'a crate::microsoft::Identity>,
 }
 
 pub fn resolve(input: LaunchInputs<'_>) -> Result<ResolvedLaunchPlan, CoreError> {
@@ -58,7 +57,6 @@ pub fn resolve(input: LaunchInputs<'_>) -> Result<ResolvedLaunchPlan, CoreError>
         logging,
         nickname,
         default_memory_mb,
-        identity,
     } = input;
     let legacy = matches!(
         metadata.get("type").and_then(Value::as_str),
@@ -99,22 +97,6 @@ pub fn resolve(input: LaunchInputs<'_>) -> Result<ResolvedLaunchPlan, CoreError>
         ("resolution_width", "854".into()),
         ("resolution_height", "480".into()),
     ]);
-    if let Some(auth) = identity {
-        for (key, value) in [
-            ("auth_player_name", &auth.name),
-            ("auth_uuid", &auth.uuid),
-            ("auth_access_token", &auth.access),
-            ("clientid", &auth.client),
-            ("auth_xuid", &auth.xuid),
-        ] {
-            values.insert(key, value.clone());
-        }
-        values.insert("user_type", "msa".to_owned());
-        values.insert(
-            "auth_session",
-            format!("token:{}:{}", auth.access, auth.uuid),
-        );
-    }
     if let Some(logging) = &logging {
         values.insert("path", java_path(logging));
     }
@@ -303,7 +285,6 @@ mod tests {
                 logging: None,
                 nickname,
                 default_memory_mb: 0,
-                identity: None,
             })
         };
         let plan = resolve_local(&metadata, "Local_123").unwrap();

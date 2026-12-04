@@ -28,4 +28,4 @@
 
 ## Ветка 2.0
 
-Для локального release EXE выполните `npm.cmd ci`, затем `npm.cmd run tauri -- build --no-bundle`. Для NSIS выполните `npm.cmd run installer:build`. Сценарий подписывает файл обновления существующим ключом Tauri. Сборка ветки не публикует GitHub Release. Адрес по умолчанию хранится в `config/sporium.json`. Для официальных аккаунтов задайте `SPORIUM_MICROSOFT_CLIENT_ID`. [Настройка 2.0](releases/2.0.0.md).
+Для локального release EXE выполните `npm.cmd ci`, затем `npm.cmd run tauri -- build --no-bundle`. Для NSIS выполните `npm.cmd run installer:build`. Сценарий подписывает файл обновления существующим ключом Tauri. Сборка ветки не публикует GitHub Release. Адрес по умолчанию хранится в `config/sporium.json`. [Настройка 2.0](releases/2.0.0.md).

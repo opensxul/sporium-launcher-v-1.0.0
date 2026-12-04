@@ -52,7 +52,7 @@ export const gameRu = {
   'profile.skinMissing': 'Стандартный облик',
   'profile.skinRefresh': 'Обновить скин',
   'profile.skinScope':
-    'Профиль общий для всех сборок. Ник можно менять; сборки, моды и миры остаются на месте. Скин ищется по нику без входа в Microsoft.',
+    'Профиль общий для всех сборок. Ник можно менять; сборки, моды и миры остаются на месте. Скин ищется по нику.',
   'loader.version': 'Версия загрузчика',
   'loader.auto': 'Автоматически — совместимая стабильная',
   'loader.preview': 'Предварительная',
@@ -69,7 +69,7 @@ export const gameRu = {
   'game.running': 'Игра запущена',
   'game.installed': 'Игра установлена',
   'game.localHint':
-    'Доступны одиночная игра и LAN. Realms и серверы с обязательной проверкой Microsoft-аккаунта требуют авторизации.',
+    'Локальные профили предназначены для одиночной игры, LAN и совместимых серверов. Realms и серверы, требующие официальной авторизации, не поддерживаются.',
   'game.legacyHint':
     'Историческая версия: локальный запуск без авторизованных сетевых сервисов. Совместимость зависит от версии и оборудования.',
   'game.loaderHint': 'Установка этого загрузчика будет добавлена на отдельном этапе.',
@@ -122,10 +122,6 @@ export const gameRu = {
   'java.managed': 'Установлена Sporium',
   'java.system': 'Найдена на компьютере',
   'java.valid': 'Java проверена',
-  'error.SIGN_IN': 'Не удалось войти в Microsoft. Откройте профиль и повторите вход.',
-  'error.ENTITLEMENT': 'Аккаунт не подтвердил право на Minecraft Java Edition.',
-  'error.PROFILE_MISMATCH':
-    'Ник этого профиля должен совпадать с именем Minecraft в аккаунте Microsoft.',
   'error.NETWORK': 'Не удалось загрузить файл. Проверь подключение и повтори попытку.',
   'error.INTEGRITY':
     'Хеш или размер файла не совпал с официальными данными. Повтори проверку файлов.',
@@ -193,7 +189,7 @@ export const gameEn: Record<keyof typeof gameRu, string> = {
   'profile.skinMissing': 'Default appearance',
   'profile.skinRefresh': 'Refresh skin',
   'profile.skinScope':
-    'One profile applies to all instances. Change your nickname without changing instances, mods or worlds. Skins are looked up by nickname without Microsoft sign-in.',
+    'One profile applies to all instances. Change your nickname without changing instances, mods or worlds. Skins are looked up by nickname.',
   'loader.version': 'Loader version',
   'loader.auto': 'Automatic — compatible stable version',
   'loader.preview': 'Preview',
@@ -210,7 +206,7 @@ export const gameEn: Record<keyof typeof gameRu, string> = {
   'game.running': 'Game running',
   'game.installed': 'Game installed',
   'game.localHint':
-    'Singleplayer and LAN are available. Realms and servers requiring Microsoft account verification need authentication.',
+    'Local profiles support singleplayer, LAN and compatible servers. Realms and servers requiring official authentication are not supported.',
   'game.legacyHint':
     'Historical version: local launch without authenticated online services. Compatibility depends on the version and hardware.',
   'game.loaderHint': 'This loader will be implemented in a later phase.',
@@ -264,10 +260,6 @@ export const gameEn: Record<keyof typeof gameRu, string> = {
   'java.managed': 'Installed by Sporium',
   'java.system': 'Found on this computer',
   'java.valid': 'Java verified',
-  'error.SIGN_IN': 'Microsoft sign-in failed. Open your profile and sign in again.',
-  'error.ENTITLEMENT': 'This account has no confirmed Minecraft Java Edition entitlement.',
-  'error.PROFILE_MISMATCH':
-    'This profile nickname must match the Minecraft name on the Microsoft account.',
   'error.NETWORK': 'Could not download a file. Check your connection and retry.',
   'error.INTEGRITY': 'File hash or size differs from official metadata. Retry verification.',
   'error.UNSAFE_ARCHIVE':

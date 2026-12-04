@@ -9,7 +9,6 @@ mod game_commands;
 mod instance_commands;
 pub mod instances;
 mod logging;
-mod microsoft;
 mod pack_commands;
 pub mod packs;
 mod profile_commands;
@@ -28,7 +27,6 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(app_updates::Updates::default())
-        .manage(microsoft::Login::default())
         .setup(|app| {
             desktop::install_tray(app)?;
             let data_directory = desktop::library_root(app.path().app_local_data_dir()?).map_err(|error| {
@@ -160,11 +158,6 @@ pub fn run() {
             desktop::reset_library,
             desktop::set_acceleration,
             desktop::hide_to_tray,
-            microsoft::microsoft_available,
-            microsoft::microsoft_begin,
-            microsoft::microsoft_poll,
-            microsoft::microsoft_cancel,
-            microsoft::microsoft_unlink,
             commands::bootstrap,
             commands::save_settings,
             profile_commands::edit_profile,

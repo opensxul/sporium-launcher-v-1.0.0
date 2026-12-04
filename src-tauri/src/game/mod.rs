@@ -198,7 +198,7 @@ impl GameManager {
             if worker.cancelled() {
                 return Err(CoreError::Cancelled);
             }
-            install::prepare(&worker, instance, directory, &nickname, None)?;
+            install::prepare(&worker, instance, directory, &nickname)?;
             if worker.cancelled() {
                 return Err(CoreError::Cancelled);
             }
@@ -274,8 +274,6 @@ impl GameManager {
                         &instance,
                         &directory,
                         &profile.nickname,
-                        (profile.microsoft && !matches!(request.action, GameAction::Install))
-                            .then_some(profile.id.as_str()),
                     )?;
                     plan.game_args.extend(join_args);
                     let limit = manager.database.load_settings()?.values.cache_limit_mb;

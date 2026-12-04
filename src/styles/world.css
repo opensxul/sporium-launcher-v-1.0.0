@@ -1,15 +1,3 @@
-.ms-login {
-  margin: 8px 0;
-  color: var(--text-secondary);
-}
-.device-code {
-  display: block;
-  user-select: all;
-  letter-spacing: 0.2em;
-  font: 700 1.7rem monospace;
-  margin: 16px 0;
-  color: var(--primary);
-}
 :root {
   --background: #141a16;
   --surface: #202920;

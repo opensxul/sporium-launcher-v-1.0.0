@@ -256,9 +256,7 @@ function LaunchBar() {
           </span>
           <span>
             <small>
-              {data.profiles.profiles.find((p) => p.id === data.profiles.activeProfileId)?.microsoft
-                ? 'Microsoft'
-                : w('Локальный профиль', 'Local profile')}
+              {w('Локальный профиль', 'Local profile')}
             </small>
             <b>{nickname}</b>
           </span>

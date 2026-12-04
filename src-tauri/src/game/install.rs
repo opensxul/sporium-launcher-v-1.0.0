@@ -27,7 +27,6 @@ pub fn prepare(
     instance: &Instance,
     directory: &Path,
     nickname: &str,
-    account: Option<&str>,
 ) -> Result<ResolvedLaunchPlan, CoreError> {
     let paths = Paths::new(manager.library.root())?;
     let _download_lock = paths.named_lock(&paths.root().join("shared/cache/downloads.lock"))?;
@@ -35,10 +34,6 @@ pub fn prepare(
     let progress = |bytes| manager.bytes(bytes);
     let network = super::network::Network::new()?;
     manager.phase(JobPhase::Resolving);
-    // Fail on revoked credentials before a potentially large download.
-    if let Some(id) = account {
-        crate::microsoft::refresh(&manager.database, id)?;
-    }
     if cancelled() {
         return Err(CoreError::Cancelled);
     }
@@ -111,10 +106,6 @@ pub fn prepare(
     if cancelled() {
         return Err(CoreError::Cancelled);
     }
-    // Refresh again after preparation so a lengthy install cannot expire the game token.
-    let identity = account
-        .map(|id| crate::microsoft::refresh(&manager.database, id))
-        .transpose()?;
     let plan = launch::resolve(LaunchInputs {
         paths: &paths,
         metadata: &metadata,
@@ -128,7 +119,6 @@ pub fn prepare(
         logging,
         nickname,
         default_memory_mb: settings.values.world.memory_mb,
-        identity: identity.as_ref(),
     })?;
     write_atomic(
         &paths,

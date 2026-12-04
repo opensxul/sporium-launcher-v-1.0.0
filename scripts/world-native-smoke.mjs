@@ -173,7 +173,7 @@ try {
   session = await launch();
   let { page, invoke } = session;
   report.startMs = session.startMs;
-  assert.equal((await invoke('bootstrap')).info.databaseSchema, 4);
+  assert.equal((await invoke('bootstrap')).info.databaseSchema, 5);
   assert.equal((await invoke('bootstrap')).settings.values.localNickname, 'SporiumLocal');
   const distribution = JSON.parse(await readFile(path.join(root, 'config/sporium.json'), 'utf8'));
   assert.equal((await invoke('bootstrap')).settings.values.world.address, distribution.address);
