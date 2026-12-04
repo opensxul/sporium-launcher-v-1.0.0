@@ -137,8 +137,8 @@ export function MicrosoftLogin({
         >
           <p>
             {ru
-              ? 'На странице Microsoft введите код и выберите аккаунт Minecraft с ником'
-              : 'Enter this code on the Microsoft page and choose the Minecraft account named'}{' '}
+              ? linked ? 'Введите код и выберите ранее привязанный аккаунт Minecraft (прежний ник)' : 'На странице Microsoft введите код и выберите аккаунт Minecraft с ником'
+              : linked ? 'Enter this code and choose the previously linked Minecraft account (previous name)' : 'Enter this code on the Microsoft page and choose the Minecraft account named'}{' '}
             <b>{nickname}</b>.
           </p>
           <strong className="device-code">{challenge.userCode}</strong>

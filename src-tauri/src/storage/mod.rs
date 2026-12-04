@@ -35,15 +35,24 @@ impl Database {
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "foreign_keys", true)?;
         let version: u32 = connection.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        if version > 0 && version < migrations::SCHEMA_VERSION {
+        if version < migrations::SCHEMA_VERSION {
+            let lock_path = self.path.with_extension("migration.lock");
+            crate::instances::filesystem::no_links(&lock_path)?;
+            let lock = std::fs::OpenOptions::new().create(true).truncate(false).read(true).write(true).open(lock_path)?;
+            fs2::FileExt::lock_exclusive(&lock)?;
+            let version: u32 = connection.pragma_query_value(None, "user_version", |r| r.get(0))?;
+            if version > 0 && version < migrations::SCHEMA_VERSION {
             // VACUUM INTO creates a consistent SQLite snapshot, including committed WAL data.
             let parent = self.path.parent().ok_or(CoreError::UnsafePath)?;
             let backup = parent.join(format!("sporium-before-v{}-{}.sqlite3", migrations::SCHEMA_VERSION, uuid::Uuid::new_v4()));
             let target = backup.to_str().ok_or(CoreError::UnsafePath)?;
             connection.execute("VACUUM INTO ?1", [target])?;
-            std::fs::File::open(&backup)?.sync_all()?;
+            std::fs::OpenOptions::new().write(true).open(&backup)?.sync_all()?;
+            }
+            migrations::migrate(&mut connection)?;
+        } else {
+            migrations::migrate(&mut connection)?;
         }
-        migrations::migrate(&mut connection)?;
         connection.pragma_update(None, "journal_mode", "WAL")?;
         connection.pragma_update(None, "synchronous", "FULL")?;
         let defaults = serde_json::to_string(&Settings::default())?;

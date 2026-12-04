@@ -40,6 +40,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         }
         for (const id of runningSince.keys()) {
           if (!next.has(id)) {
+            if (now - (runningSince.get(id) ?? now) < 60000 && view.sessions.some((s) => s.instanceId === id && !s.running && s.exitCode !== null && s.exitCode !== 0))
+              void invoke('window_after_crash', { id }).catch((reason) => setError(normalizeError(reason)));
             runningSince.delete(id);
             hidden.delete(id);
           }

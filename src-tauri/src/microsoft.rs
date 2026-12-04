@@ -45,7 +45,7 @@ fn response(request: reqwest::blocking::RequestBuilder) -> Result<Value, CoreErr
         .send()
         .map_err(|_| CoreError::Network)?
         .error_for_status()
-        .map_err(|_| CoreError::SignIn)?
+        .map_err(|e| if e.status().is_some_and(|status| status.is_server_error() || status.as_u16() == 429) { CoreError::Network } else { CoreError::SignIn })?
         .json()
         .map_err(|_| CoreError::SignIn)
 }
@@ -270,6 +270,8 @@ struct Pending {
     next: Instant,
     end: Instant,
     interval: Duration,
+    redeemed: Option<(String, String)>,
+    in_flight: bool,
 }
 #[derive(Default)]
 pub struct Login(Mutex<Option<Pending>>);
@@ -338,6 +340,8 @@ pub async fn microsoft_begin(
             next: now + Duration::from_secs(interval),
             end: now + Duration::from_secs(v["expires_in"].as_u64().unwrap_or(900).min(1800)),
             interval: Duration::from_secs(interval),
+            redeemed: None,
+            in_flight: false,
         };
         opener::open(verification.as_str()).map_err(|_| CoreError::OpenFolderFailed)?;
         *guard = Some(pending);
@@ -370,7 +374,7 @@ pub async fn microsoft_poll(
 }
 
 fn poll(db: &Database, login: &Login, ticket: String) -> Result<bool, CoreError> {
-    let (device, client, profile) = {
+    let (device, client, profile, redeemed) = {
         let mut guard = login.0.lock().map_err(|_| CoreError::Worker)?;
         let p = guard
             .as_mut()
@@ -380,14 +384,30 @@ fn poll(db: &Database, login: &Login, ticket: String) -> Result<bool, CoreError>
             *guard = None;
             return Err(CoreError::SignIn);
         }
-        if Instant::now() < p.next {
+        if p.in_flight || Instant::now() < p.next {
             return Ok(false);
         }
         p.next = Instant::now() + p.interval;
-        (p.device.clone(), p.client.clone(), p.profile.clone())
+        p.in_flight = true;
+        (p.device.clone(), p.client.clone(), p.profile.clone(), p.redeemed.clone())
     };
+    // Clear the in-flight flag on every return path, including transient network failures.
+    struct PollGuard<'a>(&'a Login, &'a str);
+    impl Drop for PollGuard<'_> {
+        fn drop(&mut self) {
+            if let Ok(mut guard) = self.0.0.lock()
+                && let Some(p) = guard.as_mut().filter(|p| p.ticket == self.1)
+            {
+                p.in_flight = false;
+            }
+        }
+    }
+    let _poll_guard = PollGuard(login, &ticket);
     let http = http()?;
-    let v: Value = http
+    let (access, refresh) = if let Some(tokens) = redeemed {
+        tokens
+    } else {
+    let v = http
         .post(TOKEN)
         .form(&[
             ("client_id", client.as_str()),
@@ -395,9 +415,11 @@ fn poll(db: &Database, login: &Login, ticket: String) -> Result<bool, CoreError>
             ("device_code", &device),
         ])
         .send()
-        .map_err(|_| CoreError::Network)?
-        .json()
-        .map_err(|_| CoreError::SignIn)?;
+        .map_err(|_| CoreError::Network)?;
+    if v.status().is_server_error() || v.status().as_u16() == 429 {
+        return Err(CoreError::Network);
+    }
+    let v: Value = v.json().map_err(|_| CoreError::SignIn)?;
     match v["error"].as_str() {
         Some("authorization_pending") => return Ok(false),
         Some("slow_down") => {
@@ -416,11 +438,21 @@ fn poll(db: &Database, login: &Login, ticket: String) -> Result<bool, CoreError>
         Some(_) => return Err(CoreError::SignIn),
         None => {}
     }
-    let identity = minecraft(&http, field(&v, "access_token")?, client)?;
-    let secret = protect(field(&v, "refresh_token")?.as_bytes(), true)?;
+        let tokens = (field(&v, "access_token")?.to_owned(), field(&v, "refresh_token")?.to_owned());
+        let mut guard = login.0.lock().map_err(|_| CoreError::Worker)?;
+        let p = guard.as_mut().filter(|p| p.ticket == ticket).ok_or(CoreError::Cancelled)?;
+        p.redeemed = Some(tokens.clone());
+        tokens
+    };
+    let identity = minecraft(&http, &access, client)?;
+    let secret = protect(refresh.as_bytes(), true)?;
     let mut guard = login.0.lock().map_err(|_| CoreError::Worker)?;
     if !guard.as_ref().is_some_and(|p| p.ticket == ticket) {
         return Err(CoreError::Cancelled);
+    }
+    if guard.as_ref().is_some_and(|p| Instant::now() >= p.end) {
+        *guard = None;
+        return Err(CoreError::SignIn);
     }
     let mut conn = db.connect()?;
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;

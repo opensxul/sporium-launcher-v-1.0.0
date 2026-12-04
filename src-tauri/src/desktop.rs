@@ -170,3 +170,13 @@ pub async fn window_after_launch(
     }
     .map_err(|_| CoreError::Worker.into())
 }
+
+#[tauri::command]
+pub fn window_after_crash(window: tauri::WebviewWindow, state: tauri::State<'_, AppState>, id: String) -> Result<(), CommandError> {
+    if state.game.snapshot().sessions.iter().any(|s| s.instance_id == id && !s.running && s.exit_code.is_some_and(|code| code != 0)) {
+        window.show().map_err(|_| CoreError::Worker)?;
+        window.unminimize().map_err(|_| CoreError::Worker)?;
+        window.set_focus().map_err(|_| CoreError::Worker)?;
+    }
+    Ok(())
+}

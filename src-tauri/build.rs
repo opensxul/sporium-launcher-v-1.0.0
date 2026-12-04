@@ -68,6 +68,7 @@ fn main() {
         "world_feed",
         "world_image",
         "window_after_launch",
+        "window_after_crash",
         "desktop_preferences",
         "set_startup",
         "select_library",

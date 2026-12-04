@@ -31,7 +31,14 @@ pub fn run() {
         .manage(microsoft::Login::default())
         .setup(|app| {
             desktop::install_tray(app)?;
-            let data_directory = desktop::library_root(app.path().app_local_data_dir()?)?;
+            let data_directory = desktop::library_root(app.path().app_local_data_dir()?).map_err(|error| {
+                rfd::MessageDialog::new()
+                    .set_title("Sporium Launcher")
+                    .set_level(rfd::MessageLevel::Error)
+                    .set_description("Библиотека недоступна. Подключите диск или запустите Sporium с --library и существующей альтернативной папкой.\n\nLibrary unavailable. Reconnect the drive or use --library with an existing alternative folder.")
+                    .show();
+                error
+            })?;
             // Existing debug smoke scripts can override the selected library.
             #[cfg(debug_assertions)]
             let data_directory = std::env::var_os("SPORIUM_TEST_DATA_DIR")
@@ -146,6 +153,7 @@ pub fn run() {
             world::world_feed,
             world::world_image,
             desktop::window_after_launch,
+            desktop::window_after_crash,
             desktop::desktop_preferences,
             desktop::set_startup,
             desktop::select_library,

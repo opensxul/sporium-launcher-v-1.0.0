@@ -35,6 +35,13 @@ pub fn prepare(
     let progress = |bytes| manager.bytes(bytes);
     let network = super::network::Network::new()?;
     manager.phase(JobPhase::Resolving);
+    // Fail on revoked credentials before a potentially large download.
+    if let Some(id) = account {
+        crate::microsoft::refresh(&manager.database, id)?;
+    }
+    if cancelled() {
+        return Err(CoreError::Cancelled);
+    }
     let manifest = catalog::for_version(&paths, &network, &instance.minecraft_version)?;
     let entry = manifest
         .versions
@@ -101,6 +108,10 @@ pub fn prepare(
         }
         tracing::warn!("Optional nickname skin module unavailable");
     }
+    if cancelled() {
+        return Err(CoreError::Cancelled);
+    }
+    // Refresh again after preparation so a lengthy install cannot expire the game token.
     let identity = account
         .map(|id| crate::microsoft::refresh(&manager.database, id))
         .transpose()?;

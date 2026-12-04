@@ -72,6 +72,7 @@
     "allow-world-feed",
     "allow-world-image",
     "allow-window-after-launch",
+    "allow-window-after-crash",
     "allow-desktop-preferences",
     "allow-set-startup",
     "allow-select-library",
