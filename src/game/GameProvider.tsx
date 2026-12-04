@@ -20,7 +20,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (!backend.isDesktop) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
-    let running = new Set<string>();
+    const runningSince = new Map<string, number>();
+    const hidden = new Set<string>();
     let wait = 3500;
     async function tick() {
       try {
@@ -29,9 +30,20 @@ export function GameProvider({ children }: { children: ReactNode }) {
         wait = jobActive(view) ? 500 : view.sessions.some((s) => s.running) ? 1500 : 3500;
         setState(view);
         const next = new Set(view.sessions.filter((s) => s.running).map((s) => s.instanceId));
-        if ([...next].some((id) => !running.has(id)))
-          void invoke('window_after_launch').catch((reason) => setError(normalizeError(reason)));
-        running = next;
+        const now = Date.now();
+        for (const id of next) {
+          if (!runningSince.has(id)) runningSince.set(id, now);
+          if (!hidden.has(id) && now - (runningSince.get(id) ?? now) >= 10000) {
+            hidden.add(id);
+            void invoke('window_after_launch').catch((reason) => setError(normalizeError(reason)));
+          }
+        }
+        for (const id of runningSince.keys()) {
+          if (!next.has(id)) {
+            runningSince.delete(id);
+            hidden.delete(id);
+          }
+        }
         const key = view.job ? `${view.job.instanceId}:${view.job.phase}` : '';
         if (key !== completed.current && view.job?.phase === 'completed') void reload();
         completed.current = key;

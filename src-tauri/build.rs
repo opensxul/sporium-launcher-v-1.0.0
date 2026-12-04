@@ -78,6 +78,7 @@ fn main() {
         "microsoft_begin",
         "microsoft_poll",
         "microsoft_cancel",
+        "microsoft_unlink",
         "bootstrap",
         "app_update_check",
         "app_update_install",

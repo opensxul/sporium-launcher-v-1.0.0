@@ -220,6 +220,7 @@ pub fn connect_to_server(
 ) -> Result<(), CoreError> {
     let (host, port) = crate::world::endpoint(address).ok_or(CoreError::InvalidSettings)?;
     let parts: Vec<u32> = version
+        .split_once('-').map_or(version, |(release, _)| release)
         .split('.')
         .map(str::parse)
         .collect::<Result<_, _>>()
@@ -267,6 +268,9 @@ mod tests {
         connect_to_server(&mut legacy, "play.example", "1.19.4").unwrap();
         assert_eq!(legacy, ["--server", "play.example", "--port", "25565"]);
         assert!(connect_to_server(&mut vec![], "play.example", "1.5.2").is_err());
+        let mut pre = Vec::new();
+        connect_to_server(&mut pre, "play.example", "1.21.1-pre1").unwrap();
+        assert_eq!(pre, ["--quickPlayMultiplayer", "play.example"]);
         assert!(connect_to_server(&mut vec![], "bad address", "1.21").is_err());
     }
 

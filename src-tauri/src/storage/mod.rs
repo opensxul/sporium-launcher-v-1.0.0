@@ -34,6 +34,15 @@ impl Database {
         let mut connection = Connection::open(&self.path)?;
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "foreign_keys", true)?;
+        let version: u32 = connection.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if version > 0 && version < migrations::SCHEMA_VERSION {
+            // VACUUM INTO creates a consistent SQLite snapshot, including committed WAL data.
+            let parent = self.path.parent().ok_or(CoreError::UnsafePath)?;
+            let backup = parent.join(format!("sporium-before-v{}-{}.sqlite3", migrations::SCHEMA_VERSION, uuid::Uuid::new_v4()));
+            let target = backup.to_str().ok_or(CoreError::UnsafePath)?;
+            connection.execute("VACUUM INTO ?1", [target])?;
+            std::fs::File::open(&backup)?.sync_all()?;
+        }
         migrations::migrate(&mut connection)?;
         connection.pragma_update(None, "journal_mode", "WAL")?;
         connection.pragma_update(None, "synchronous", "FULL")?;
@@ -95,5 +104,29 @@ impl Database {
             values: request.values,
             revision,
         })
+    }
+}
+
+#[cfg(test)]
+mod upgrade_tests {
+    use super::*;
+    #[test]
+    fn upgrading_v3_keeps_a_consistent_old_schema_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sporium.sqlite3");
+        let db = Connection::open(&path).unwrap();
+        db.execute_batch(include_str!("../../migrations/001_settings.sql")).unwrap();
+        db.execute_batch(include_str!("../../migrations/002_instances.sql")).unwrap();
+        db.execute_batch(include_str!("../../migrations/003_local_profiles.sql")).unwrap();
+        db.pragma_update(None, "user_version", 3).unwrap();
+        db.execute("INSERT INTO local_profiles(id,nickname) VALUES('test','Alex')", []).unwrap();
+        drop(db);
+        let database = Database::new(path);
+        assert_eq!(database.connect().unwrap().pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0)).unwrap(), 4);
+        let backup = std::fs::read_dir(dir.path()).unwrap().filter_map(Result::ok)
+            .find(|f| f.file_name().to_string_lossy().starts_with("sporium-before-v4-")).unwrap();
+        let backup = Connection::open(backup.path()).unwrap();
+        assert_eq!(backup.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0)).unwrap(), 3);
+        assert_eq!(backup.query_row("SELECT nickname FROM local_profiles WHERE id='test'", [], |r| r.get::<_, String>(0)).unwrap(), "Alex");
     }
 }

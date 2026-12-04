@@ -82,6 +82,7 @@
     "allow-microsoft-begin",
     "allow-microsoft-poll",
     "allow-microsoft-cancel",
+    "allow-microsoft-unlink",
     "allow-bootstrap",
     "allow-app-update-check",
     "allow-app-update-install",

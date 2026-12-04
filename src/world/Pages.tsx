@@ -177,7 +177,7 @@ function LaunchBar() {
   const running = session?.running;
   async function play() {
     if (guard.current) return;
-    if ((!chosen && !version) || (cfg.autoJoin && !cfg.address)) {
+    if ((!chosen && !version) || (cfg.autoJoin && (!cfg.address || !version))) {
       navigate('/settings/minecraft');
       return;
     }

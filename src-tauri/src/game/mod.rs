@@ -262,6 +262,13 @@ impl GameManager {
                     {
                         return Err(CoreError::InvalidSettings);
                     }
+                    let mut join_args = Vec::new();
+                    if join {
+                        if !world.version.is_empty() && instance.minecraft_version != world.version {
+                            return Err(CoreError::UnsupportedVersion);
+                        }
+                        launch::connect_to_server(&mut join_args, &world.address, &instance.minecraft_version)?;
+                    }
                     let mut plan = install::prepare(
                         &manager,
                         &instance,
@@ -270,13 +277,7 @@ impl GameManager {
                         (profile.microsoft && !matches!(request.action, GameAction::Install))
                             .then_some(profile.id.as_str()),
                     )?;
-                    if join {
-                        launch::connect_to_server(
-                            &mut plan.game_args,
-                            &world.address,
-                            &instance.minecraft_version,
-                        )?;
-                    }
+                    plan.game_args.extend(join_args);
                     let limit = manager.database.load_settings()?.values.cache_limit_mb;
                     if limit > 0
                         && cache::trim(manager.library.root(), u64::from(limit) * 1048576).is_err()

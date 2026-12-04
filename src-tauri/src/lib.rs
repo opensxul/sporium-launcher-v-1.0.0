@@ -156,6 +156,7 @@ pub fn run() {
             microsoft::microsoft_begin,
             microsoft::microsoft_poll,
             microsoft::microsoft_cancel,
+            microsoft::microsoft_unlink,
             commands::bootstrap,
             commands::save_settings,
             profile_commands::edit_profile,

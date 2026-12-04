@@ -42,10 +42,11 @@ pub fn library_root(default: PathBuf) -> Result<PathBuf, CoreError> {
         safe_library(&path)?;
         return Ok(path);
     }
-    Ok(option("Library")
-        .map(PathBuf::from)
-        .filter(|p| safe_library(p).is_ok())
-        .unwrap_or(default))
+    if let Some(path) = option("Library").filter(|p| !p.is_empty()).map(PathBuf::from) {
+        safe_library(&path)?;
+        return Ok(path);
+    }
+    Ok(default)
 }
 fn restore(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {

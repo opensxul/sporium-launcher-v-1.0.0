@@ -4,6 +4,7 @@ use crate::{
     storage::Database,
 };
 use reqwest::blocking::Client;
+use rusqlite::OptionalExtension;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::{
@@ -158,10 +159,13 @@ pub fn refresh(db: &Database, id: &str) -> Result<Identity, CoreError> {
         ("refresh_token", &secret),
         ("scope", SCOPE),
     ]))?;
-    if let Some(next) = tokens["refresh_token"].as_str() {
+    // Save a rotated credential before further network requests, then recheck it before launch.
+    let mut current_secret = encrypted.clone();
+    if let Some(next) = tokens["refresh_token"].as_str().filter(|s| !s.is_empty()) {
+        current_secret = protect(next.as_bytes(), true)?;
         let changed = db.connect()?.execute(
             "UPDATE microsoft_accounts SET refresh_secret=?1 WHERE profile_id=?2 AND refresh_secret=?3",
-            rusqlite::params![protect(next.as_bytes(), true)?, id, encrypted],
+            rusqlite::params![current_secret, id, encrypted],
         )?;
         if changed != 1 {
             return Err(CoreError::RecordConflict);
@@ -171,8 +175,93 @@ pub fn refresh(db: &Database, id: &str) -> Result<Identity, CoreError> {
     if identity.uuid != uuid {
         return Err(CoreError::SignIn);
     }
+    let mut conn = db.connect()?;
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let still_linked: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM microsoft_accounts WHERE profile_id=?1 AND minecraft_uuid=?2 AND refresh_secret=?3)",
+        rusqlite::params![id, uuid, current_secret], |r| r.get(0),
+    )?;
+    if !still_linked {
+        return Err(CoreError::RecordConflict);
+    }
+    sync_name(&tx, id, &identity.name)?;
+    tx.commit()?;
     Ok(identity)
 }
+
+fn sync_name(tx: &rusqlite::Transaction<'_>, id: &str, name: &str) -> Result<(), CoreError> {
+    let old: String = tx.query_row("SELECT nickname FROM local_profiles WHERE id=?1", [id], |r| r.get(0))?;
+    if old == name {
+        return Ok(());
+    }
+    let conflict: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM local_profiles WHERE nickname=?1 COLLATE NOCASE AND id<>?2)",
+        rusqlite::params![name, id], |r| r.get(0),
+    )?;
+    if conflict {
+        return Err(CoreError::ProfileMismatch);
+    }
+    tx.execute("UPDATE local_profiles SET nickname=?1 WHERE id=?2", rusqlite::params![name, id])?;
+    tx.execute("UPDATE profile_state SET revision=revision+1 WHERE id=1", [])?;
+    let active: String = tx.query_row("SELECT active_id FROM profile_state WHERE id=1", [], |r| r.get(0))?;
+    if active == id {
+        let payload: String = tx.query_row("SELECT payload FROM settings WHERE id=1", [], |r| r.get(0))?;
+        let mut settings: crate::settings::Settings = serde_json::from_str(&payload)?;
+        settings.local_nickname = name.to_owned();
+        tx.execute("UPDATE settings SET revision=revision+1,payload=?1 WHERE id=1", [serde_json::to_string(&settings)?])?;
+    }
+    Ok(())
+}
+
+fn bind_identity(tx: &rusqlite::Transaction<'_>, profile: &str, identity: &Identity, secret: &[u8]) -> Result<(), CoreError> {
+    let existing: Option<String> = tx.query_row(
+        "SELECT minecraft_uuid FROM microsoft_accounts WHERE profile_id=?1", [profile], |r| r.get(0),
+    ).optional()?;
+    let name: String = tx.query_row("SELECT nickname FROM local_profiles WHERE id=?1", [profile], |r| r.get(0))?;
+    match existing {
+        Some(uuid) if uuid != identity.uuid => return Err(CoreError::ProfileMismatch),
+        None if !name.eq_ignore_ascii_case(&identity.name) => return Err(CoreError::ProfileMismatch),
+        _ => {}
+    }
+    let duplicate: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM microsoft_accounts WHERE minecraft_uuid=?1 AND profile_id<>?2)",
+        rusqlite::params![identity.uuid, profile], |r| r.get(0),
+    )?;
+    if duplicate {
+        return Err(CoreError::ProfileMismatch);
+    }
+    sync_name(tx, profile, &identity.name)?;
+    tx.execute("INSERT INTO microsoft_accounts(profile_id,minecraft_uuid,refresh_secret) VALUES(?1,?2,?3) ON CONFLICT(profile_id) DO UPDATE SET refresh_secret=excluded.refresh_secret",
+        rusqlite::params![profile, identity.uuid, secret])?;
+    tx.execute("UPDATE profile_state SET revision=revision+1 WHERE id=1", [])?;
+    Ok(())
+}
+
+fn unlink_account(db: &Database, profile: &str) -> Result<(), CoreError> {
+    let mut conn = db.connect()?;
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    if tx.execute("DELETE FROM microsoft_accounts WHERE profile_id=?1", [profile])? != 1 {
+        return Err(CoreError::NotFound);
+    }
+    tx.execute("UPDATE profile_state SET revision=revision+1 WHERE id=1", [])?;
+    tx.commit()?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn microsoft_unlink(profile: String, app: tauri::AppHandle, state: tauri::State<'_, AppState>) -> Result<(), CommandError> {
+    use tauri::Manager;
+    let db = state.database.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let login = app.state::<Login>();
+        let mut pending = login.0.lock().map_err(|_| CoreError::Worker)?;
+        if pending.as_ref().is_some_and(|p| p.profile == profile) {
+            *pending = None;
+        }
+        unlink_account(&db, &profile)
+    }).await.map_err(|_| CoreError::Worker)?.map_err(Into::into)
+}
+
 struct Pending {
     ticket: String,
     device: String,
@@ -208,6 +297,12 @@ pub async fn microsoft_begin(
         {
             return Err(CoreError::NotFound);
         }
+        let login = app.state::<Login>();
+        let mut guard = login.0.lock().map_err(|_| CoreError::Worker)?;
+        if guard.as_ref().is_some_and(|p| Instant::now() < p.end) {
+            return Err(CoreError::InstanceBusy);
+        }
+        *guard = None;
         let client = client_id()?;
         let v = response(
             http()?
@@ -245,10 +340,7 @@ pub async fn microsoft_begin(
             interval: Duration::from_secs(interval),
         };
         opener::open(verification.as_str()).map_err(|_| CoreError::OpenFolderFailed)?;
-        *app.state::<Login>()
-            .0
-            .lock()
-            .map_err(|_| CoreError::Worker)? = Some(pending);
+        *guard = Some(pending);
         Ok(challenge)
     })
     .await
@@ -332,22 +424,7 @@ fn poll(db: &Database, login: &Login, ticket: String) -> Result<bool, CoreError>
     }
     let mut conn = db.connect()?;
     let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-    let name: String = tx.query_row(
-        "SELECT nickname FROM local_profiles WHERE id=?1",
-        [&profile],
-        |r| r.get(0),
-    )?;
-    if !name.eq_ignore_ascii_case(&identity.name) {
-        return Err(CoreError::ProfileMismatch);
-    }
-    let updated=tx.execute("INSERT INTO microsoft_accounts(profile_id,minecraft_uuid,refresh_secret) VALUES(?1,?2,?3) ON CONFLICT(profile_id) DO UPDATE SET refresh_secret=excluded.refresh_secret WHERE microsoft_accounts.minecraft_uuid=excluded.minecraft_uuid",rusqlite::params![profile,identity.uuid,secret])?;
-    if updated != 1 {
-        return Err(CoreError::SignIn);
-    }
-    tx.execute(
-        "UPDATE profile_state SET revision=revision+1 WHERE id=1",
-        [],
-    )?;
+    bind_identity(&tx, &profile, &identity, &secret)?;
     tx.commit()?;
     *guard = None;
     Ok(true)
@@ -355,6 +432,35 @@ fn poll(db: &Database, login: &Login, ticket: String) -> Result<bool, CoreError>
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reauthentication_uses_uuid_and_unlink_preserves_last_profile() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::new(dir.path().join("test.sqlite"));
+        let profile = crate::profiles::active(&db).unwrap();
+        let mut identity = Identity {
+            name: profile.nickname.clone(), uuid: "0123456789abcdef0123456789abcdef".into(),
+            access: String::new(), xuid: String::new(), client: String::new(),
+        };
+        let mut conn = db.connect().unwrap();
+        let tx = conn.transaction().unwrap();
+        bind_identity(&tx, &profile.id, &identity, b"old").unwrap();
+        tx.commit().unwrap();
+        identity.name = "RenamedPlayer".into();
+        let tx = conn.transaction().unwrap();
+        bind_identity(&tx, &profile.id, &identity, b"new").unwrap();
+        tx.commit().unwrap();
+        assert_eq!(crate::profiles::active(&db).unwrap().nickname, "RenamedPlayer");
+        assert_eq!(db.load_settings().unwrap().values.local_nickname, "RenamedPlayer");
+        identity.uuid = "ffffffffffffffffffffffffffffffff".into();
+        let tx = conn.transaction().unwrap();
+        assert!(matches!(bind_identity(&tx, &profile.id, &identity, b"wrong"), Err(CoreError::ProfileMismatch)));
+        drop(tx);
+        unlink_account(&db, &profile.id).unwrap();
+        let remaining = crate::profiles::active(&db).unwrap();
+        assert_eq!(remaining.id, profile.id);
+        assert!(!remaining.microsoft);
+    }
+
     #[test]
     fn refresh_secrets_roundtrip_for_current_windows_user() {
         let encrypted = protect(b"test-only-value", true).unwrap();
