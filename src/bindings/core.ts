@@ -132,7 +132,11 @@ export type Locale = "ru-RU" | "en-US";
 
 export type Motion = "system" | "reduced";
 
-export type Settings = { schemaVersion: number, locale: Locale, motion: Motion, uiScale: number, versionVisibility: VersionVisibility, customJavaPath: string | null, localNickname: string, nicknameSkins: boolean, downloadConcurrency: number, cacheLimitMb: number, };
+export type AfterLaunch = "open" | "minimize" | "tray";
+
+export type WorldSettings = { address: string, version: string, feed: string, autoJoin: boolean, afterLaunch: AfterLaunch, autoUpdates: boolean, particles: boolean, parallax: boolean, intensity: number, memoryMb: number, };
+
+export type Settings = { schemaVersion: number, locale: Locale, motion: Motion, uiScale: number, versionVisibility: VersionVisibility, customJavaPath: string | null, localNickname: string, nicknameSkins: boolean, downloadConcurrency: number, cacheLimitMb: number, world: WorldSettings, };
 
 export type SettingsSnapshot = { values: Settings, revision: number, };
 
@@ -198,7 +202,7 @@ export type VersionCatalog = { versions: Array<GameVersion>, latestRelease: stri
 
 export type JavaRuntime = { executable: string, major: number, version: string, architecture: string, managed: boolean, };
 
-export type GameAction = "install" | "local";
+export type GameAction = "install" | "local" | "world";
 
 export type GameRequest = { id: string, action: GameAction, };
 

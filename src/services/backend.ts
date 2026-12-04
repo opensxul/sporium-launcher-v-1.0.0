@@ -1,3 +1,4 @@
+import distribution from '../../config/sporium.json';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import type {
   PackPreview,
@@ -437,9 +438,9 @@ export function browserPreview(): Bootstrap {
     },
     info: {
       name: 'Sporium',
-      version: '0.1.0',
+      version: '2.0.0',
       platform: 'browser',
-      databaseSchema: 3,
+      databaseSchema: 5,
       dataDirectory: '',
     },
     settings: {
@@ -461,6 +462,18 @@ export function browserPreview(): Bootstrap {
         nicknameSkins: true,
         downloadConcurrency: 6,
         cacheLimitMb: 0,
+        world: {
+          address: distribution.address,
+          version: '',
+          feed: '',
+          autoJoin: true,
+          afterLaunch: 'open',
+          autoUpdates: true,
+          particles: true,
+          parallax: true,
+          intensity: 55,
+          memoryMb: 0,
+        },
       },
     },
   };

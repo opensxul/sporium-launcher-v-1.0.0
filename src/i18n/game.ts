@@ -52,7 +52,7 @@ export const gameRu = {
   'profile.skinMissing': 'Стандартный облик',
   'profile.skinRefresh': 'Обновить скин',
   'profile.skinScope':
-    'Профиль общий для всех сборок. Ник можно менять; сборки, моды и миры остаются на месте. Скин ищется по нику без входа в Microsoft.',
+    'Профиль общий для всех сборок. Ник можно менять; сборки, моды и миры остаются на месте. Скин ищется по нику.',
   'loader.version': 'Версия загрузчика',
   'loader.auto': 'Автоматически — совместимая стабильная',
   'loader.preview': 'Предварительная',
@@ -69,7 +69,7 @@ export const gameRu = {
   'game.running': 'Игра запущена',
   'game.installed': 'Игра установлена',
   'game.localHint':
-    'Доступны одиночная игра и LAN. Realms и серверы с обязательной проверкой Microsoft-аккаунта требуют авторизации.',
+    'Локальные профили предназначены для одиночной игры, LAN и совместимых серверов. Realms и серверы, требующие официальной авторизации, не поддерживаются.',
   'game.legacyHint':
     'Историческая версия: локальный запуск без авторизованных сетевых сервисов. Совместимость зависит от версии и оборудования.',
   'game.loaderHint': 'Установка этого загрузчика будет добавлена на отдельном этапе.',
@@ -189,7 +189,7 @@ export const gameEn: Record<keyof typeof gameRu, string> = {
   'profile.skinMissing': 'Default appearance',
   'profile.skinRefresh': 'Refresh skin',
   'profile.skinScope':
-    'One profile applies to all instances. Change your nickname without changing instances, mods or worlds. Skins are looked up by nickname without Microsoft sign-in.',
+    'One profile applies to all instances. Change your nickname without changing instances, mods or worlds. Skins are looked up by nickname.',
   'loader.version': 'Loader version',
   'loader.auto': 'Automatic — compatible stable version',
   'loader.preview': 'Preview',
@@ -206,7 +206,7 @@ export const gameEn: Record<keyof typeof gameRu, string> = {
   'game.running': 'Game running',
   'game.installed': 'Game installed',
   'game.localHint':
-    'Singleplayer and LAN are available. Realms and servers requiring Microsoft account verification need authentication.',
+    'Local profiles support singleplayer, LAN and compatible servers. Realms and servers requiring official authentication are not supported.',
   'game.legacyHint':
     'Historical version: local launch without authenticated online services. Compatibility depends on the version and hardware.',
   'game.loaderHint': 'This loader will be implemented in a later phase.',
